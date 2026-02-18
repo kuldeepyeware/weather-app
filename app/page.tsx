@@ -1,64 +1,137 @@
-import Image from "next/image";
+"use client";
+
+import { useState, useCallback } from "react";
+import { useCitySearch, useWeather } from "@/hooks/useWeather";
+import { GeocodingResult } from "@/lib/types";
+import {
+  SearchBar,
+  CurrentWeather,
+  Highlights,
+  HourlyForecast,
+  DailyForecast,
+  HourlyTable,
+  DailyTable,
+  WeatherFooter,
+  CurrentWeatherSkeleton,
+  HighlightsSkeleton,
+  HourlyForecastSkeleton,
+  DailyForecastSkeleton,
+} from "@/components/weather";
 
 export default function Home() {
+  const [searchQuery, setSearchQuery] = useState("");
+  const [selectedCity, setSelectedCity] = useState<GeocodingResult | null>(null);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+
+  const { data: cityData, isLoading: isCityLoading } = useCitySearch(searchQuery);
+  const {
+    data: weather,
+    isLoading: isWeatherLoading,
+    error: weatherError,
+  } = useWeather(
+    selectedCity?.latitude ?? null,
+    selectedCity?.longitude ?? null,
+    selectedCity?.timezone ?? "auto"
+  );
+
+  const handleSelectCity = useCallback((city: GeocodingResult) => {
+    setSelectedCity(city);
+    setSearchQuery(
+      `${city.name}${city.admin1 ? `, ${city.admin1}` : ""}${city.country ? `, ${city.country}` : ""}`
+    );
+    setIsDropdownOpen(false);
+  }, []);
+
+  const handleDropdownToggle = useCallback((open: boolean) => {
+    setIsDropdownOpen(open);
+  }, []);
+
+  // Slice hourly data to next 24 hours from current time
+  const hourlySlice = (() => {
+    if (!weather) return null;
+    const now = new Date();
+    const currentHourIndex = weather.hourly.time.findIndex(
+      (t) => new Date(t) >= now
+    );
+    const startIdx = Math.max(0, currentHourIndex);
+    const end = startIdx + 24;
+    return {
+      time: weather.hourly.time.slice(startIdx, end),
+      temperature_2m: weather.hourly.temperature_2m.slice(startIdx, end),
+      weather_code: weather.hourly.weather_code.slice(startIdx, end),
+      precipitation_probability: weather.hourly.precipitation_probability.slice(startIdx, end),
+      is_day: weather.hourly.is_day.slice(startIdx, end),
+      wind_speed_10m: weather.hourly.wind_speed_10m.slice(startIdx, end),
+      relative_humidity_2m: weather.hourly.relative_humidity_2m.slice(startIdx, end),
+      uv_index: weather.hourly.uv_index.slice(startIdx, end),
+      visibility: weather.hourly.visibility.slice(startIdx, end),
+    };
+  })();
+
   return (
-    <div className="flex min-h-screen items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex min-h-screen w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
-        </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
-        </div>
+    <div className="min-h-screen">
+      <SearchBar
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        isCityLoading={isCityLoading}
+        cityData={cityData}
+        isDropdownOpen={isDropdownOpen}
+        onDropdownToggle={handleDropdownToggle}
+        onSelectCity={handleSelectCity}
+      />
+
+      <main className="max-w-7xl mx-auto px-3 sm:px-4 md:px-6 py-4 sm:py-6 space-y-4 sm:space-y-6">
+        {/* Empty State */}
+        {!selectedCity && !isWeatherLoading && (
+          <div className="flex flex-col items-center justify-center py-20 sm:py-32 text-center fade-in-up px-4">
+            <span className="text-5xl sm:text-7xl mb-4 sm:mb-6">🌍</span>
+            <h2 className="text-xl sm:text-2xl font-semibold text-foreground mb-2">
+              Search for a city
+            </h2>
+            <p className="text-text-secondary text-sm sm:text-base max-w-sm">
+              Type a city name above to get detailed weather forecasts including
+              hourly & daily data, UV index, wind, and more.
+            </p>
+          </div>
+        )}
+
+        {/* Error State */}
+        {weatherError && (
+          <div className="glass-card p-5 sm:p-6 border-danger/30 text-center fade-in-up">
+            <span className="text-3xl sm:text-4xl mb-3 block">⚠️</span>
+            <p className="text-danger font-medium text-sm sm:text-base">
+              Failed to load weather data
+            </p>
+            <p className="text-xs sm:text-sm text-text-secondary mt-1">
+              Please try again or search for a different city.
+            </p>
+          </div>
+        )}
+
+        {/* Loading Skeletons */}
+        {isWeatherLoading && selectedCity && (
+          <div className="space-y-4 sm:space-y-6 fade-in-up">
+            <CurrentWeatherSkeleton />
+            <HighlightsSkeleton />
+            <HourlyForecastSkeleton />
+            <DailyForecastSkeleton />
+          </div>
+        )}
+
+        {/* Weather Data */}
+        {weather && !isWeatherLoading && selectedCity && (
+          <div className="space-y-4 sm:space-y-6 fade-in-up">
+            <CurrentWeather weather={weather} selectedCity={selectedCity} />
+            <Highlights weather={weather} />
+            {hourlySlice && <HourlyForecast hourlySlice={hourlySlice} />}
+            <DailyForecast weather={weather} />
+            {hourlySlice && (
+              <HourlyTable weather={weather} hourlySlice={hourlySlice} />
+            )}
+            <DailyTable weather={weather} />
+            <WeatherFooter weather={weather} />
+          </div>
+        )}
       </main>
     </div>
   );
