@@ -27,6 +27,11 @@ export default function WeatherFooter({ weather }: WeatherFooterProps) {
                 >
                     Open-Meteo
                 </a>
+                {weather._dataSource && (
+                    <span className="block mt-1 text-warning font-medium">
+                        ⚠️ Using fallback data from {weather._dataSource}
+                    </span>
+                )}
             </p>
         </footer>
     );

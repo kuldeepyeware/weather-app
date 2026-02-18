@@ -101,6 +101,7 @@ export interface WeatherData {
   hourly_units: WeatherUnits;
   daily: DailyWeather;
   daily_units: WeatherUnits;
+  _dataSource?: string;
 }
 
 // --- WMO Weather interpretation codes ---
